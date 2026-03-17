@@ -6,16 +6,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { 
-  Users, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Phone, 
+import {
+  Users,
+  Plus,
+  Edit,
+  Trash2,
+  Phone,
   MessageCircle,
   User
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/utils';
 import type { Volunteer } from '@/types';
 
 export function AdminVolunteers() {
@@ -69,8 +70,8 @@ export function AdminVolunteers() {
       setEditingVolunteer(null);
       resetForm();
       fetchVolunteers();
-    } catch (error: any) {
-      toast.error('Failed to save volunteer: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed: ' + getErrorMessage(error));
     }
   };
 
@@ -86,8 +87,8 @@ export function AdminVolunteers() {
       if (error) throw error;
       toast.success('Volunteer removed successfully!');
       fetchVolunteers();
-    } catch (error: any) {
-      toast.error('Failed to remove volunteer: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to remove volunteer: ' + getErrorMessage(error));
     }
   };
 
@@ -231,9 +232,9 @@ export function AdminVolunteers() {
                   <div className="flex items-center gap-2 text-sm">
                     <MessageCircle className="h-4 w-4 text-gray-400" />
                     <span className="text-gray-600">{volunteer.whatsapp}</span>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="h-6 px-2"
                       onClick={() => openWhatsApp(volunteer.whatsapp)}
                     >
@@ -244,9 +245,9 @@ export function AdminVolunteers() {
                     <div className="flex items-center gap-2 text-sm">
                       <Phone className="h-4 w-4 text-gray-400" />
                       <span className="text-gray-600">{volunteer.phone}</span>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         className="h-6 px-2"
                         onClick={() => openPhone(volunteer.phone)}
                       >

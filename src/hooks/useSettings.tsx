@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isBefore, isSameDay, addDays } from 'date-fns';
 import type { SystemSettings } from '@/types';
 
 export function useSettings() {
@@ -27,8 +28,8 @@ export function useSettings() {
       if (data) {
         setSettings(data as SystemSettings);
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load settings');
     } finally {
       setIsLoading(false);
     }
@@ -42,7 +43,7 @@ export function useSettings() {
 
       const { error: supabaseError } = await supabase
         .from('system_settings')
-        .update({ ...updates, updated_at: new Date().toISOString() } as any)
+        .update({ ...updates, updated_at: new Date().toISOString() } as Record<string, unknown>)
         .eq('id', settings.id);
 
       if (supabaseError) {
@@ -51,55 +52,104 @@ export function useSettings() {
 
       await fetchSettings();
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : 'Failed to update settings' };
     }
   }, [settings, fetchSettings]);
 
   useEffect(() => {
     fetchSettings();
+
+    // Subscribe to real-time updates for system settings
+    const subscription = supabase
+      .channel('system_settings_changes')
+      .on('postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'system_settings'
+        },
+        (payload) => {
+          if (payload.new) {
+            setSettings(payload.new as SystemSettings);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [fetchSettings]);
 
-  // Check if orders are currently locked
+  // Check if orders are currently locked (overall status)
   const isOrderLocked = useCallback(() => {
     if (!settings) return false;
-    
+    if (settings.are_orders_locked) return true;
+
     const now = new Date();
     const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-    
-    // Parse lock and open times
     const lockTime = settings.order_lock_time;
     const openTime = settings.order_open_time;
-    
-    // If current time is after lock time or before open time, orders are locked
+
     if (lockTime && openTime) {
-      if (currentTime >= lockTime || currentTime < openTime) {
-        return true;
+      if (openTime < lockTime) {
+        // Normal case (e.g., Open 6am, Lock 6pm): Locked outside [6am, 6pm)
+        return currentTime < openTime || currentTime >= lockTime;
+      } else {
+        // Wrapped case (e.g., Open 6pm, Lock 6am): Locked only in the "closed" window [lockTime, openTime)
+        // This is where lock is usually in the morning and open is slightly after.
+        return currentTime >= lockTime && currentTime < openTime;
       }
     }
-    
-    return settings.are_orders_locked;
+    return false;
   }, [settings]);
+
+  // Check if ordering is locked for a SPECIFIC date
+  const isDateLocked = useCallback((date: Date) => {
+    if (!settings) return true;
+    if (settings.are_orders_locked) return true;
+
+    const today = new Date();
+    const targetDate = new Date(date);
+    targetDate.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+
+    // Past dates are always locked
+    if (isBefore(targetDate, today)) return true;
+
+    // Today is always locked (Sahar for today is already being/been delivered)
+    if (isSameDay(targetDate, today)) return true;
+
+    // Tomorrow is locked if we are past the lock time TODAY
+    const tomorrow = addDays(today, 1);
+    if (isSameDay(targetDate, tomorrow)) {
+      return isOrderLocked();
+    }
+
+    // Future dates (after tomorrow) are currently always open unless a force-lock is active
+    return false;
+  }, [settings, isOrderLocked]);
 
   // Get time remaining until lock
   const getTimeUntilLock = useCallback(() => {
     if (!settings?.order_lock_time) return null;
-    
+
     const now = new Date();
     const [lockHours, lockMinutes] = settings.order_lock_time.split(':').map(Number);
-    
+
     let lockTime = new Date(now);
     lockTime.setHours(lockHours, lockMinutes, 0, 0);
-    
+
     // If lock time has passed for today, calculate for tomorrow
     if (lockTime <= now) {
       lockTime.setDate(lockTime.getDate() + 1);
     }
-    
+
     const diffMs = lockTime.getTime() - now.getTime();
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-    
+
     return { hours: diffHours, minutes: diffMinutes, totalMs: diffMs };
   }, [settings]);
 
@@ -110,6 +160,7 @@ export function useSettings() {
     refreshSettings: fetchSettings,
     updateSettings,
     isOrderLocked,
+    isDateLocked,
     getTimeUntilLock,
   };
 }

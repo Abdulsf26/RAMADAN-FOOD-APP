@@ -1,298 +1,356 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSettings } from '@/hooks/useSettings';
-import { supabase } from '@/lib/supabase';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAdmin } from '@/hooks/useAuth';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { 
-  Users, 
-  Utensils, 
-  CreditCard, 
-  TrendingUp,
-  Calendar,
-  Clock,
-  Moon,
-  Sun,
-  MapPin,
-  IndianRupee,
-  CheckCircle,
-  AlertCircle
+import { Button } from '@/components/ui/button';
+import {
+  Users,
+  Utensils,
+  CreditCard,
+  Clock as ClockHistory, // Renamed Clock to ClockHistory
+  Shield,
+  MessageSquare,
+  Calendar as CalendarIcon,
+  ChevronRight,
+  ChevronLeft // Added ChevronLeft
 } from 'lucide-react';
 import { format, addDays } from 'date-fns';
-import type { DashboardStats } from '@/types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Calendar } from "@/components/ui/calendar";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { toast } from 'sonner';
+import type { DashboardStats, SystemSettings } from '@/types';
 
 interface AdminOverviewProps {
   stats: DashboardStats;
+  selectedDate: Date;
+  onDateChange: (date: Date) => void;
 }
 
-export function AdminOverview({ stats }: AdminOverviewProps) {
-  const { settings } = useSettings();
-  const [recentOrders, setRecentOrders] = useState<any[]>([]);
-  const [todayStats, setTodayStats] = useState({
-    totalBoxes: 0,
-    totalStudents: 0,
-  });
+export function AdminOverview({ stats, selectedDate, onDateChange }: AdminOverviewProps) {
+  const { settings, updateSettings } = useSettings();
+  const admin = useAdmin();
+  const [isUpdating, setIsUpdating] = useState(false);
 
-  useEffect(() => {
-    fetchRecentOrders();
-    fetchTodayStats();
-  }, []);
-
-  const fetchRecentOrders = async () => {
-    const { data } = await supabase
-      .from('food_orders')
-      .select('*, students(name, student_id)')
-      .order('created_at', { ascending: false })
-      .limit(5);
-
-    if (data) {
-      setRecentOrders(data);
-    }
-  };
-
-  const fetchTodayStats = async () => {
-    const today = new Date().toISOString().split('T')[0];
-    const { data } = await supabase
-      .from('food_orders')
-      .select('box_count')
-      .eq('order_date', today);
-
-    if (data) {
-      const totalBoxes = data.reduce((sum, o) => sum + (o.box_count || 0), 0);
-      setTodayStats({
-        totalBoxes,
-        totalStudents: data.length,
+  const handleStatusChange = async (value: string) => {
+    setIsUpdating(true);
+    try {
+      const { success, error } = await updateSettings({
+        food_status: value as any,
+        is_food_status_active: true
       });
+      if (success) {
+        toast.success(`Food status updated to ${value}`);
+      } else {
+        toast.error(error || 'Failed to update food status');
+      }
+    } finally {
+      setIsUpdating(false);
     }
   };
 
-  const tomorrow = addDays(new Date(), 1);
+  const handleToggleLock = async (field: keyof SystemSettings, value: boolean) => {
+    const { success, error } = await updateSettings({ [field]: value });
+    if (success) {
+      toast.success(`${field.replace(/_/g, ' ')} updated`);
+    } else {
+      toast.error(error || 'Failed to update lock status');
+    }
+  };
+
+  const isToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+  const isTomorrow = format(selectedDate, 'yyyy-MM-dd') === format(addDays(new Date(), 1), 'yyyy-MM-dd');
+
+  const dateLabel = isToday ? 'TODAY' : isTomorrow ? 'TOMORROW' : format(selectedDate, 'MMM d').toUpperCase();
+
+  const handleQuickDate = (days: number) => {
+    onDateChange(addDays(new Date(), days));
+  };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold">Dashboard Overview</h2>
-        <p className="text-gray-500">Quick insights and statistics</p>
+      {/* Redesigned Larger Date Selection */}
+      <div className="bg-white rounded-2xl border-2 border-emerald-100 p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-1">
+            <h2 className="text-3xl font-black text-gray-900 flex items-center gap-2">
+              Assalamualaikkum {admin?.name || 'Admin'}
+            </h2>
+            <div className="flex items-center gap-2 text-emerald-600 font-bold bg-emerald-50 px-3 py-1 rounded-full w-fit">
+              <CalendarIcon className="h-4 w-4" />
+              <span>{format(selectedDate, 'EEEE, MMMM do, yyyy')}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Quick Select Buttons - MUCH LARGER */}
+            <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+              <Button
+                variant={isToday ? "default" : "outline"}
+                onClick={() => handleQuickDate(0)}
+                className={`h-14 px-6 text-lg font-bold flex-1 sm:flex-none ${isToday ? 'bg-emerald-600' : 'border-2 border-emerald-100 text-emerald-700'}`}
+              >
+                TODAY
+              </Button>
+              <Button
+                variant={isTomorrow ? "default" : "outline"}
+                onClick={() => handleQuickDate(1)}
+                className={`h-14 px-6 text-lg font-bold flex-1 sm:flex-none ${isTomorrow ? 'bg-emerald-600' : 'border-2 border-emerald-100 text-emerald-700'}`}
+              >
+                TOMORROW
+              </Button>
+            </div>
+
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button
+                variant="outline"
+                onClick={() => onDateChange(addDays(selectedDate, -1))}
+                className="h-14 w-14 border-2 border-gray-200 text-gray-600 hover:bg-gray-50 p-0"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </Button>
+
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="h-14 px-6 text-lg font-bold border-2 border-indigo-100 text-indigo-700 hover:bg-indigo-50 flex-1 sm:flex-none gap-2"
+                  >
+                    <ClockHistory className="h-5 w-5" />
+                    OTHER DATES
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px]">
+                  <DialogHeader>
+                    <DialogTitle className="text-xl font-bold text-center">Select View Date</DialogTitle>
+                  </DialogHeader>
+                  <div className="flex justify-center p-4">
+                    <Calendar
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={(date) => {
+                        if (date) {
+                          onDateChange(date);
+                          // Note: Dialog auto-closes if configured, or just leave it
+                        }
+                      }}
+                      className="rounded-md border-0 scale-125 my-8"
+                      initialFocus
+                    />
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              <Button
+                variant="outline"
+                onClick={() => onDateChange(addDays(selectedDate, 1))}
+                className="h-14 w-14 border-2 border-gray-200 text-gray-600 hover:bg-gray-50 p-0"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Key Stats Grid */}
+      {/* Main Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Students */}
-        <Card>
+        {/* 1. NUMBER OF BOXES OPTED FOR SELECTED DATE */}
+        <Card className="border-emerald-100 bg-emerald-50/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              Total Students
+            <CardTitle className="text-sm font-semibold text-emerald-700 flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Utensils className="h-4 w-4" />
+                {dateLabel}'S BOXES
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{stats.totalStudents}</div>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                {stats.optedStudents} opted
-              </Badge>
-              <Badge variant="outline" className="bg-gray-50 text-gray-500">
-                {stats.notOptedStudents} not opted
-              </Badge>
+            <div className="text-4xl font-black text-emerald-600">
+              {stats.totalBoxesTomorrow}
+            </div>
+            <p className="text-xs text-emerald-600/70 mt-1 font-medium italic">
+              Total boxes for {format(selectedDate, 'MMM d')}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* 2. NUMBER OF STUDENTS OPTED/NOT OPTED FOR SELECTED DATE */}
+        <Card className="border-blue-100 bg-blue-50/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold text-blue-700 flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                PARTICIPATION
+              </span>
+              <span className="text-[10px] text-blue-400 font-bold">{dateLabel}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-blue-600">{stats.optedStudents}</span>
+              <span className="text-sm text-blue-400 font-medium italic uppercase tracking-tighter">Opted</span>
+            </div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-xl font-bold text-gray-500">{stats.notOptedStudents}</span>
+              <span className="text-xs text-gray-400 font-medium italic uppercase tracking-tighter">Not Opted</span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Tomorrow's Orders */}
-        <Card>
+        {/* 3. ALL TIMINGS+VENUES */}
+        <Card className="lg:col-span-1 border-amber-100 bg-amber-50/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
-              <Utensils className="h-4 w-4" />
-              Tomorrow ({format(tomorrow, 'MMM d')})
+            <CardTitle className="text-sm font-semibold text-amber-700 flex items-center gap-2">
+              <ClockHistory className="h-4 w-4" />
+              TIMINGS & VENUES
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-emerald-600">{stats.totalBoxesTomorrow}</div>
-            <p className="text-sm text-gray-500 mt-1">boxes ordered</p>
-            <div className="mt-2">
-              <Progress value={(stats.totalOrdersTomorrow / stats.totalStudents) * 100} className="h-2" />
-              <p className="text-xs text-gray-400 mt-1">
-                {stats.totalOrdersTomorrow} of {stats.totalStudents} students
-              </p>
+          <CardContent className="space-y-2 py-1">
+            <div className="flex justify-between text-xs">
+              <span className="text-amber-700/70 font-medium">Sahar:</span>
+              <span className="font-bold text-amber-900">{settings?.sahar_time}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-amber-700/70 font-medium">Iftar:</span>
+              <span className="font-bold text-amber-900">{settings?.iftar_time}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-amber-700/70 font-medium">Jummah:</span>
+              <span className="font-bold text-amber-900">{settings?.jummah_time}</span>
+            </div>
+            <div className="text-xs pt-1 border-t border-amber-200/50">
+              <span className="text-amber-700/70 font-medium block italic">Distribution:</span>
+              <span className="font-bold text-amber-900 text-[10px] break-words uppercase">
+                {settings?.food_distribution_venue}
+              </span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Payment Status */}
-        <Card>
+        {/* 4. NUMBER OF STUDENTS PAID /UNPAID FOR THE LAST CREATED BILL */}
+        <Card className="border-purple-100 bg-purple-50/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
+            <CardTitle className="text-sm font-semibold text-purple-700 flex items-center gap-2">
               <CreditCard className="h-4 w-4" />
-              Payments
+              LATEST BILL STATUS
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-emerald-600">{stats.paidStudents}</div>
-            <p className="text-sm text-gray-500 mt-1">students paid</p>
-            <div className="mt-2">
-              <Progress 
-                value={(stats.paidStudents / stats.totalStudents) * 100} 
-                className="h-2"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                {stats.unpaidStudents} students pending
+            <div className="mb-2">
+              <p className="text-[10px] uppercase font-bold text-purple-400">Time Period:</p>
+              <p className="text-xs font-bold text-purple-900 truncate">
+                {stats.lastBillSummary?.period || 'N/A'}
               </p>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Total Revenue */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-2">
-              <IndianRupee className="h-4 w-4" />
-              Total Revenue
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-purple-600">₹{stats.totalRevenue.toLocaleString()}</div>
-            <p className="text-sm text-gray-500 mt-1">collected so far</p>
-            <div className="flex items-center gap-1 mt-2 text-sm text-emerald-600">
-              <TrendingUp className="h-4 w-4" />
-              <span>Active payments</span>
+            <div className="flex justify-between items-center">
+              <div>
+                <span className="text-2xl font-bold text-emerald-600">{stats.lastBillSummary?.paidCount || 0}</span>
+                <span className="text-[10px] ml-1 text-emerald-500 font-bold">PAID</span>
+              </div>
+              <div className="text-right">
+                <span className="text-2xl font-bold text-red-500">{stats.lastBillSummary?.unpaidCount || 0}</span>
+                <span className="text-[10px] ml-1 text-red-400 font-bold">UNPAID</span>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Important Times & Today's Stats */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Important Times */}
-        {settings && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                Important Times
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex items-center gap-3 p-3 bg-emerald-50 rounded-lg">
-                  <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center">
-                    <Moon className="h-5 w-5 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Sahar Time</p>
-                    <p className="font-semibold text-emerald-700">{settings.sahar_time}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg">
-                  <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
-                    <Sun className="h-5 w-5 text-amber-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Iftar Time</p>
-                    <p className="font-semibold text-amber-700">{settings.iftar_time}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg">
-                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                    <Clock className="h-5 w-5 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Jummah Time</p>
-                    <p className="font-semibold text-blue-700">{settings.jummah_time}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg">
-                  <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                    <MapPin className="h-5 w-5 text-purple-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Food Distribution</p>
-                    <p className="font-semibold text-purple-700">{settings.food_distribution_venue}</p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Today's Stats */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Today's Overview
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+      {/* Global Management Section */}
+      <Card className="border-emerald-200 shadow-sm overflow-hidden">
+        <div className="bg-emerald-600 px-4 py-2 text-white">
+          <h3 className="text-sm font-bold flex items-center gap-2">
+            <Shield className="h-4 w-4" />
+            MANAGEMENT CONTROLS
+          </h3>
+        </div>
+        <CardContent className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Food Delivery Status Dropdown */}
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <Utensils className="h-5 w-5 text-emerald-600" />
-                  <span className="text-gray-700">Boxes for Today</span>
+              <div>
+                <Label className="text-sm font-bold text-gray-700 mb-2 block uppercase tracking-wider">
+                  SET GLOBAL FOOD STATUS
+                </Label>
+                <div className="flex gap-2">
+                  <Select
+                    onValueChange={handleStatusChange}
+                    defaultValue={settings?.food_status || 'ordered'}
+                    disabled={isUpdating}
+                  >
+                    <SelectTrigger className="w-full h-12 text-lg border-2 border-emerald-100 focus:ring-emerald-500">
+                      <SelectValue placeholder="Select Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ordered" className="text-lg py-3">Ordered</SelectItem>
+                      <SelectItem value="on-the-way" className="text-lg py-3">On the Way</SelectItem>
+                      <SelectItem value="late" className="text-lg py-3">Late</SelectItem>
+                      <SelectItem value="delivered" className="text-lg py-3">Delivered</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    className={`h-12 px-6 ${settings?.is_food_status_active ? 'bg-emerald-500 text-white' : ''}`}
+                    onClick={() => handleToggleLock('is_food_status_active', !settings?.is_food_status_active)}
+                  >
+                    {settings?.is_food_status_active ? 'ACTIVE' : 'INACTIVE'}
+                  </Button>
                 </div>
-                <span className="text-xl font-bold text-emerald-600">{todayStats.totalBoxes}</span>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  <span className="text-gray-700">Students Ordering</span>
-                </div>
-                <span className="text-xl font-bold text-blue-600">{todayStats.totalStudents}</span>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <AlertCircle className="h-5 w-5 text-amber-600" />
-                  <span className="text-gray-700">Order Lock Time</span>
-                </div>
-                <span className="text-xl font-bold text-amber-600">{settings?.order_lock_time || '5:30 PM'}</span>
+                <p className="text-xs text-gray-500 mt-2 font-medium">
+                  Updating this status will immediately reflect on all student dashboards.
+                </p>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      </div>
 
-      {/* Recent Orders */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Orders</CardTitle>
-          <CardDescription>Latest food orders from students</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {recentOrders.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">No recent orders</p>
-          ) : (
-            <div className="space-y-3">
-              {recentOrders.map((order) => (
-                <div 
-                  key={order.id} 
-                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center">
-                      <span className="text-emerald-700 font-semibold">
-                        {order.students?.name?.charAt(0) || '?'}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="font-medium">{order.students?.name || 'Unknown'}</p>
-                      <p className="text-sm text-gray-500">
-                        {order.students?.student_id} • {format(new Date(order.order_date), 'MMM d')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
-                      {order.box_count} boxes
-                    </Badge>
-                    <span className="text-sm text-gray-500">
-                      {format(new Date(order.created_at), 'h:mm a')}
-                    </span>
-                  </div>
-                </div>
-              ))}
+            {/* Lock Statuses */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border-2 flex flex-col items-center justify-center gap-3 transition-all">
+                <Label className="font-bold flex items-center gap-2">
+                  <Utensils className="h-4 w-4" />
+                  FOOD LOCK
+                </Label>
+                <Switch
+                  checked={settings?.are_orders_locked}
+                  onCheckedChange={(checked) => handleToggleLock('are_orders_locked', checked)}
+                  className="data-[state=checked]:bg-red-500"
+                />
+                <span className={`text-[10px] font-black uppercase ${settings?.are_orders_locked ? 'text-red-500' : 'text-emerald-500'}`}>
+                  {settings?.are_orders_locked ? 'LOCKED' : 'OPEN'}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-xl border-2 flex flex-col items-center justify-center gap-3 transition-all">
+                <Label className="font-bold flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4" />
+                  CHAT LOCK
+                </Label>
+                <Switch
+                  checked={settings?.is_chat_locked}
+                  onCheckedChange={(checked) => handleToggleLock('is_chat_locked', checked)}
+                  className="data-[state=checked]:bg-red-500"
+                />
+                <span className={`text-[10px] font-black uppercase ${settings?.is_chat_locked ? 'text-red-500' : 'text-emerald-500'}`}>
+                  {settings?.is_chat_locked ? 'LOCKED' : 'OPEN'}
+                </span>
+              </div>
             </div>
-          )}
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -7,19 +7,21 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Users, 
-  Search, 
-  Plus, 
-  Edit, 
-  Trash2, 
+import {
+  Users,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
   GraduationCap,
   Building,
   Phone,
   Mail,
-  Filter
+  Filter,
+  Package
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/utils';
 import type { Student } from '@/types';
 
 export function AdminStudents() {
@@ -31,6 +33,13 @@ export function AdminStudents() {
   const [filterCollege, setFilterCollege] = useState('all');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+
+  // Food box edit states
+  const [boxEditStudent, setBoxEditStudent] = useState<Student | null>(null);
+  const [boxEditDate, setBoxEditDate] = useState(new Date().toISOString().split('T')[0]);
+  const [boxEditCount, setBoxEditCount] = useState(1);
+  const [isBoxEditOpen, setIsBoxEditOpen] = useState(false);
+  const [isSavingBoxes, setIsSavingBoxes] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -54,7 +63,7 @@ export function AdminStudents() {
     let filtered = students;
 
     if (searchQuery) {
-      filtered = filtered.filter(s => 
+      filtered = filtered.filter(s =>
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.student_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.phone.includes(searchQuery)
@@ -119,8 +128,8 @@ export function AdminStudents() {
       setEditingStudent(null);
       resetForm();
       fetchStudents();
-    } catch (error: any) {
-      toast.error('Failed to save student: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed: ' + getErrorMessage(error));
     }
   };
 
@@ -136,8 +145,65 @@ export function AdminStudents() {
       if (error) throw error;
       toast.success('Student deleted successfully!');
       fetchStudents();
-    } catch (error: any) {
-      toast.error('Failed to delete student: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to delete student: ' + getErrorMessage(error));
+    }
+  };
+
+  const openBoxEdit = async (student: Student) => {
+    setBoxEditStudent(student);
+    setBoxEditDate(new Date().toISOString().split('T')[0]);
+    setBoxEditCount(1);
+    setIsBoxEditOpen(true);
+
+    // Check if there's already an order for today
+    const today = new Date().toISOString().split('T')[0];
+    const { data } = await supabase
+      .from('food_orders')
+      .select('box_count')
+      .eq('student_id', student.id)
+      .eq('order_date', today)
+      .single();
+
+    if (data) setBoxEditCount(data.box_count || 1);
+  };
+
+  const handleDateChange = async (date: string) => {
+    setBoxEditDate(date);
+    if (!boxEditStudent) return;
+
+    const { data } = await supabase
+      .from('food_orders')
+      .select('box_count')
+      .eq('student_id', boxEditStudent.id)
+      .eq('order_date', date)
+      .single();
+
+    setBoxEditCount(data?.box_count || 1);
+  };
+
+  const saveBoxCount = async () => {
+    if (!boxEditStudent) return;
+    setIsSavingBoxes(true);
+
+    try {
+      const { error } = await supabase
+        .from('food_orders')
+        .upsert({
+          id: crypto.randomUUID(),
+          student_id: boxEditStudent.id,
+          order_date: boxEditDate,
+          box_count: boxEditCount,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'student_id,order_date', ignoreDuplicates: false });
+
+      if (error) throw error;
+      toast.success(`Updated ${boxEditStudent.name}'s boxes for ${boxEditDate} to ${boxEditCount}`);
+      setIsBoxEditOpen(false);
+    } catch (error: unknown) {
+      toast.error('Failed to update box count: ' + getErrorMessage(error));
+    } finally {
+      setIsSavingBoxes(false);
     }
   };
 
@@ -432,9 +498,12 @@ export function AdminStudents() {
                     </td>
                     <td className="py-3 px-4 text-sm">{student.hostel || 'N/A'}</td>
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
                         <Button variant="ghost" size="sm" onClick={() => handleEdit(student)}>
                           <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => openBoxEdit(student)} title="Edit food box count">
+                          <Package className="h-4 w-4 text-blue-500" />
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => handleDelete(student.id)}>
                           <Trash2 className="h-4 w-4 text-red-500" />
@@ -448,6 +517,48 @@ export function AdminStudents() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Food Box Count Edit Dialog */}
+      <Dialog open={isBoxEditOpen} onOpenChange={setIsBoxEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Food Box Count</DialogTitle>
+            <DialogDescription>
+              Change {boxEditStudent?.name}'s box count for a specific date.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Date</Label>
+              <Input
+                type="date"
+                value={boxEditDate}
+                onChange={(e) => handleDateChange(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Box Count</Label>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setBoxEditCount(Math.max(0, boxEditCount - 1))}>-</Button>
+                <Input
+                  type="number"
+                  min={0}
+                  value={boxEditCount}
+                  onChange={(e) => setBoxEditCount(parseInt(e.target.value) || 0)}
+                  className="text-center w-20"
+                />
+                <Button variant="outline" size="sm" onClick={() => setBoxEditCount(boxEditCount + 1)}>+</Button>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setIsBoxEditOpen(false)}>Cancel</Button>
+              <Button onClick={saveBoxCount} disabled={isSavingBoxes}>
+                {isSavingBoxes ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -4,12 +4,12 @@ import { supabase } from '@/lib/supabase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Bell, 
-  Calendar, 
-  User, 
-  ThumbsUp, 
-  Heart, 
+import {
+  Bell,
+  Calendar,
+  User,
+  ThumbsUp,
+  Heart,
   Smile,
   Frown,
   PartyPopper
@@ -103,10 +103,10 @@ export function StudentAnnouncements() {
         await supabase
           .from('announcement_reactions')
           .upsert(
-            { 
-              announcement_id: announcementId, 
-              student_id: student.id, 
-              reaction 
+            {
+              announcement_id: announcementId,
+              student_id: student.id,
+              reaction
             },
             { onConflict: 'announcement_id,student_id' }
           );
@@ -129,8 +129,8 @@ export function StudentAnnouncements() {
         });
         setReactionCounts(counts);
       }
-    } catch (error: any) {
-      toast.error('Failed to react: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to react: ' + (error instanceof Error ? error.message : 'Unknown error'));
     }
   };
 
@@ -173,7 +173,7 @@ export function StudentAnnouncements() {
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700 whitespace-pre-wrap">{announcement.content}</p>
-                
+
                 {/* Reactions */}
                 <div className="mt-4 pt-4 border-t">
                   <div className="flex items-center gap-2">
@@ -181,7 +181,7 @@ export function StudentAnnouncements() {
                     {REACTIONS.map(({ icon: Icon, label, color }) => {
                       const isActive = reactions[announcement.id] === label;
                       const count = reactionCounts[announcement.id]?.[label] || 0;
-                      
+
                       return (
                         <Button
                           key={label}

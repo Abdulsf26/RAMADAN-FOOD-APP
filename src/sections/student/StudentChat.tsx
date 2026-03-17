@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { 
-  MessageSquare, 
-  Send, 
+import {
+  MessageSquare,
+  Send,
   Lock,
   User,
   Shield,
@@ -29,16 +29,23 @@ export function StudentChat() {
 
   useEffect(() => {
     fetchMessages();
-    
-    // Subscribe to new messages
+
+    // Subscribe to new and updated messages
     const subscription = supabase
       .channel('chat_messages')
-      .on('postgres_changes', 
-        { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'chat_messages' },
         (payload) => {
-          const newMsg = payload.new as ChatMessage;
-          if (!newMsg.is_deleted) {
-            setMessages(prev => [...prev, newMsg]);
+          if (payload.eventType === 'INSERT') {
+            const newMsg = payload.new as ChatMessage;
+            if (!newMsg.is_deleted) {
+              setMessages(prev => [...prev, newMsg]);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedMsg = payload.new as ChatMessage;
+            if (updatedMsg.is_deleted) {
+              setMessages(prev => prev.filter(m => m.id !== updatedMsg.id));
+            }
           }
         }
       )
@@ -77,20 +84,26 @@ export function StudentChat() {
     setIsSending(true);
 
     try {
-      const { error } = await supabase
-        .from('chat_messages')
-        .insert({
-          sender_id: student.id,
-          sender_role: 'student',
-          message: newMessage.trim(),
-          is_deleted: false
-        });
-
-      if (error) throw error;
+      const messageData = {
+        sender_id: student.id,
+        sender_role: 'student',
+        sender_name: student.name,
+        message: newMessage.trim(),
+        is_deleted: false,
+        created_at: new Date().toISOString()
+      };
 
       setNewMessage('');
-    } catch (error: any) {
-      toast.error('Failed to send message: ' + error.message);
+
+      const { error } = await supabase
+        .from('chat_messages')
+        .insert(messageData);
+
+      if (error) throw error;
+    } catch (error: unknown) {
+      toast.error('Failed to send message: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      // Revert if failed (optional, but good practice. For now just refetching is enough)
+      fetchMessages();
     } finally {
       setIsSending(false);
     }
@@ -156,13 +169,12 @@ export function StudentChat() {
                   className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[70%] rounded-lg p-3 ${
-                      isOwnMessage
-                        ? 'bg-emerald-600 text-white'
-                        : isAdmin
+                    className={`max-w-[70%] rounded-lg p-3 ${isOwnMessage
+                      ? 'bg-emerald-600 text-white'
+                      : isAdmin
                         ? 'bg-blue-100 text-blue-900'
                         : 'bg-gray-100 text-gray-900'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
                       {isAdmin ? (
@@ -171,10 +183,10 @@ export function StudentChat() {
                         <User className="h-3 w-3" />
                       )}
                       <span className="text-xs font-medium opacity-75">
-                        {isOwnMessage ? 'You' : (isAdmin ? 'Admin' : 'Student')}
+                        {isOwnMessage ? 'You' : (isAdmin ? 'Admin' : (message.sender_name || 'Student'))}
                       </span>
                       <span className="text-xs opacity-50">
-                        {format(new Date(message.created_at), 'h:mm a')}
+                        {format(new Date(message.created_at), 'MMM d, h:mm a')}
                       </span>
                     </div>
                     <p className="text-sm">{message.message}</p>
@@ -196,8 +208,8 @@ export function StudentChat() {
               disabled={isSending || isChatLocked}
               className="flex-1"
             />
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               disabled={isSending || !newMessage.trim() || isChatLocked}
             >
               <Send className="h-4 w-4" />

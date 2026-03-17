@@ -2,24 +2,14 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { supabase } from '@/lib/supabase';
 import type { Student, Admin, UserRole } from '@/types';
 
-// Type for database response
-interface StudentRow {
-  id: string;
-  student_id: string;
-  name: string;
-  email: string | null;
-  phone: string;
-  password: string;
-  is_first_login: boolean;
-  [key: string]: any;
-}
+// Columns to select (excluding password from session checks)
+const STUDENT_SAFE_COLUMNS = 'id,student_id,name,email,phone,dob,gender,course,department,year,college,hostel,profile_pic,is_first_login,created_at,updated_at';
+const ADMIN_SAFE_COLUMNS = 'id,username,name,created_at';
 
-interface AdminRow {
-  id: string;
-  username: string;
-  password: string;
-  name: string;
-  [key: string]: any;
+/** Strip the password field from any user object before storing in state */
+function stripPassword<T extends Record<string, unknown>>(obj: T): T {
+  const { password: _, ...rest } = obj as Record<string, unknown>;
+  return rest as T;
 }
 
 interface AuthContextType {
@@ -46,7 +36,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkSession = async () => {
     try {
-      // Check localStorage for saved session
       const savedRole = localStorage.getItem('userRole') as UserRole | null;
       const savedUserId = localStorage.getItem('userId');
 
@@ -54,10 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (savedRole === 'student') {
           const { data, error } = await supabase
             .from('students')
-            .select('*')
+            .select(STUDENT_SAFE_COLUMNS)
             .eq('id', savedUserId)
             .single();
-          
+
           if (data && !error) {
             setUser(data as Student);
             setRole('student');
@@ -65,18 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (savedRole === 'admin') {
           const { data, error } = await supabase
             .from('admins')
-            .select('*')
+            .select(ADMIN_SAFE_COLUMNS)
             .eq('id', savedUserId)
             .single();
-          
+
           if (data && !error) {
-            setUser(data as Admin);
+            const isAdminFirstLogin = localStorage.getItem('adminFirstLogin') === 'true';
+            setUser({ ...(data as Admin), is_first_login: isAdminFirstLogin });
             setRole('admin');
           }
         }
       }
-    } catch (error) {
-      console.error('Session check error:', error);
+    } catch {
+      // Session check failed silently — user will be redirected to login
     } finally {
       setIsLoading(false);
     }
@@ -84,10 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (id: string, password: string, userRole: UserRole): Promise<{ success: boolean; error?: string }> => {
     try {
-      setIsLoading(true);
-
       if (userRole === 'student') {
-        // Student login with student_id
         const { data, error } = await supabase
           .from('students')
           .select('*')
@@ -98,44 +85,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { success: false, error: 'Invalid student ID' };
         }
 
-        // Simple password comparison (in production, use bcrypt)
         if (data.password !== password) {
           return { success: false, error: 'Invalid password' };
         }
 
-        setUser(data as Student);
+        setUser(stripPassword(data) as Student);
         setRole('student');
         localStorage.setItem('userRole', 'student');
         localStorage.setItem('userId', data.id);
-        
+
         return { success: true };
       } else {
-        // Admin login with username
         const { data, error } = await supabase
           .from('admins')
           .select('*')
-          .eq('username', id)
-          .single();
+          .eq('username', id);
 
-        if (error || !data) {
+        if (error || !data || data.length === 0) {
           return { success: false, error: 'Invalid admin username' };
         }
 
-        if (data.password !== password) {
+        const adminData = data[0];
+
+        if (adminData.password !== password) {
           return { success: false, error: 'Invalid password' };
         }
 
-        setUser(data as Admin);
+        const isAdminFirstLogin = password === 'ADMIN';
+        const adminState = { ...stripPassword(adminData), is_first_login: isAdminFirstLogin } as Admin;
+        setUser(adminState);
         setRole('admin');
         localStorage.setItem('userRole', 'admin');
-        localStorage.setItem('userId', data.id);
-        
+        localStorage.setItem('userId', adminData.id);
+        if (isAdminFirstLogin) {
+          localStorage.setItem('adminFirstLogin', 'true');
+        } else {
+          localStorage.removeItem('adminFirstLogin');
+        }
+
         return { success: true };
       }
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    } finally {
-      setIsLoading(false);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Login failed';
+      return { success: false, error: message };
     }
   };
 
@@ -155,8 +147,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (role === 'student') {
         const { error } = await supabase
           .from('students')
-          .update({ 
-            password: newPassword, 
+          .update({
+            password: newPassword,
             is_first_login: false,
             updated_at: new Date().toISOString()
           })
@@ -166,8 +158,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { success: false, error: error.message };
         }
 
-        // Update local user state
-        setUser({ ...user, password: newPassword, is_first_login: false } as Student);
+        // Update local user state (password is not stored in state)
+        setUser({ ...user, is_first_login: false } as Student);
       } else {
         const { error } = await supabase
           .from('admins')
@@ -177,11 +169,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) {
           return { success: false, error: error.message };
         }
+        localStorage.removeItem('adminFirstLogin');
+        setUser({ ...user, is_first_login: false } as Admin);
       }
 
       return { success: true };
-    } catch (error: any) {
-      return { success: false, error: error.message };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Password update failed';
+      return { success: false, error: message };
     }
   };
 
@@ -192,16 +187,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (role === 'student') {
         const { data } = await supabase
           .from('students')
-          .select('*')
+          .select(STUDENT_SAFE_COLUMNS)
           .eq('id', user.id)
           .single();
-        
+
         if (data) {
           setUser(data as Student);
         }
       }
-    } catch (error) {
-      console.error('Refresh user error:', error);
+    } catch {
+      // Refresh failed silently
     }
   };
 

@@ -7,11 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { 
-  User, 
-  Lock, 
-  Phone, 
-  Mail, 
+import {
+  User,
+  Lock,
+  Phone,
+  Mail,
   Building,
   GraduationCap,
   Home,
@@ -26,14 +26,14 @@ export function StudentSettings() {
   const { updatePassword } = useAuth();
   const [isUpdating, setIsUpdating] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
-  
+
   // Profile form states
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [hostel, setHostel] = useState('');
   const [course, setCourse] = useState('');
-  
+
   // Password form states
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -71,8 +71,8 @@ export function StudentSettings() {
       if (error) throw error;
 
       toast.success('Profile updated successfully!');
-    } catch (error: any) {
-      toast.error('Failed to update profile: ' + error.message);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'An error occurred');
     } finally {
       setIsUpdating(false);
     }
@@ -104,8 +104,8 @@ export function StudentSettings() {
       } else {
         toast.error(result.error || 'Failed to change password');
       }
-    } catch (error: any) {
-      toast.error('Failed to change password: ' + error.message);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to change password');
     } finally {
       setIsChangingPassword(false);
     }
@@ -304,8 +304,8 @@ export function StudentSettings() {
                   </ul>
                 </div>
 
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   disabled={isChangingPassword}
                   className="w-full"
                 >

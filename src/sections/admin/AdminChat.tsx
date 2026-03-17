@@ -8,9 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { 
-  MessageSquare, 
-  Send, 
+import {
+  MessageSquare,
+  Send,
   Lock,
   Unlock,
   Trash2,
@@ -18,6 +18,7 @@ import {
   User
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/utils';
 import { format } from 'date-fns';
 import type { ChatMessage } from '@/types';
 
@@ -32,16 +33,23 @@ export function AdminChat() {
 
   useEffect(() => {
     fetchMessages();
-    
-    // Subscribe to new messages
+
+    // Subscribe to new and updated messages
     const subscription = supabase
       .channel('chat_messages')
-      .on('postgres_changes', 
-        { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'chat_messages' },
         (payload) => {
-          const newMsg = payload.new as ChatMessage;
-          if (!newMsg.is_deleted) {
-            setMessages(prev => [...prev, newMsg]);
+          if (payload.eventType === 'INSERT') {
+            const newMsg = payload.new as ChatMessage;
+            if (!newMsg.is_deleted) {
+              setMessages(prev => [...prev, newMsg]);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedMsg = payload.new as ChatMessage;
+            if (updatedMsg.is_deleted) {
+              setMessages(prev => prev.filter(m => m.id !== updatedMsg.id));
+            }
           }
         }
       )
@@ -80,20 +88,25 @@ export function AdminChat() {
     setIsSending(true);
 
     try {
-      const { error } = await supabase
-        .from('chat_messages')
-        .insert({
-          sender_id: admin.id,
-          sender_role: 'admin',
-          message: newMessage.trim(),
-          is_deleted: false,
-        } as any);
-
-      if (error) throw error;
+      const messageData = {
+        sender_id: admin.id,
+        sender_role: 'admin',
+        sender_name: 'Admin',
+        message: newMessage.trim(),
+        is_deleted: false,
+        created_at: new Date().toISOString(),
+      };
 
       setNewMessage('');
-    } catch (error: any) {
-      toast.error('Failed to send message: ' + error.message);
+
+      const { error } = await supabase
+        .from('chat_messages')
+        .insert(messageData as any);
+
+      if (error) throw error;
+    } catch (error: unknown) {
+      toast.error('Failed: ' + getErrorMessage(error));
+      fetchMessages();
     } finally {
       setIsSending(false);
     }
@@ -112,8 +125,8 @@ export function AdminChat() {
 
       setMessages(prev => prev.filter(m => m.id !== messageId));
       toast.success('Message deleted');
-    } catch (error: any) {
-      toast.error('Failed to delete message: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to delete message: ' + getErrorMessage(error));
     }
   };
 
@@ -132,8 +145,8 @@ export function AdminChat() {
 
       setMessages([]);
       toast.success('All messages deleted');
-    } catch (error: any) {
-      toast.error('Failed to delete messages: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to delete messages: ' + getErrorMessage(error));
     } finally {
       setIsDeleting(false);
     }
@@ -143,7 +156,7 @@ export function AdminChat() {
     if (!settings) return;
 
     const result = await updateSettings({ is_chat_locked: !settings.is_chat_locked });
-    
+
     if (result.success) {
       toast.success(settings.is_chat_locked ? 'Chat unlocked' : 'Chat locked');
     } else {
@@ -182,8 +195,8 @@ export function AdminChat() {
               )}
             </Label>
           </div>
-          <Button 
-            variant="destructive" 
+          <Button
+            variant="destructive"
             size="sm"
             onClick={deleteAllMessages}
             disabled={isDeleting || messages.length === 0}
@@ -231,27 +244,26 @@ export function AdminChat() {
                   className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[70%] rounded-lg p-3 group relative ${
-                      isOwnMessage
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gray-100 text-gray-900'
-                    }`}
+                    className={`max-w-[70%] rounded-lg p-3 group relative ${isOwnMessage
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-gray-100 text-gray-900'
+                      }`}
                   >
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
                       {isOwnMessage ? (
-                        <Shield className="h-3 w-3" />
+                        <Shield className="h-3 w-3 flex-shrink-0" />
                       ) : (
-                        <User className="h-3 w-3" />
+                        <User className="h-3 w-3 flex-shrink-0" />
                       )}
                       <span className="text-xs font-medium opacity-75">
-                        {isOwnMessage ? 'You (Admin)' : 'Student'}
+                        {isOwnMessage ? 'You (Admin)' : (message.sender_name || 'Student')}
                       </span>
                       <span className="text-xs opacity-50">
-                        {format(new Date(message.created_at), 'h:mm a')}
+                        {format(new Date(message.created_at), 'MMM d, h:mm a')}
                       </span>
                     </div>
                     <p className="text-sm">{message.message}</p>
-                    
+
                     {/* Delete button */}
                     <button
                       onClick={() => deleteMessage(message.id)}
@@ -277,8 +289,8 @@ export function AdminChat() {
               disabled={isSending}
               className="flex-1"
             />
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               disabled={isSending || !newMessage.trim()}
             >
               <Send className="h-4 w-4" />

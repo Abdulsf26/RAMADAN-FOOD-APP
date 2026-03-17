@@ -12,7 +12,7 @@ function AppContent() {
   const [showPasswordChange, setShowPasswordChange] = useState(false);
 
   useEffect(() => {
-    if (user && role === 'student' && (user as any).is_first_login) {
+    if (user && 'is_first_login' in user && user.is_first_login) {
       setShowPasswordChange(true);
     }
   }, [user, role]);
@@ -32,7 +32,7 @@ function AppContent() {
     return <LoginPage />;
   }
 
-  if (showPasswordChange && role === 'student') {
+  if (showPasswordChange) {
     return <FirstTimePasswordChange onComplete={() => setShowPasswordChange(false)} />;
   }
 

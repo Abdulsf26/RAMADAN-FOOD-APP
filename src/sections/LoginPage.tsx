@@ -20,21 +20,26 @@ export function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setIsLoading(true);
+    try {
+      setError(null);
+      setIsLoading(true);
 
-    const id = activeTab === 'student' ? studentId : adminUsername;
-    const result = await login(id, password, activeTab);
+      const id = activeTab === 'student' ? studentId : adminUsername;
+      const result = await login(id, password, activeTab);
 
-    if (!result.success) {
-      setError(result.error || 'Login failed');
+      if (!result.success) {
+        setError(result.error || 'Login failed');
+      }
+    } catch (err) {
+      console.error('Login submit error:', err);
+      setError('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-emerald-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-emerald-50 relative overflow-hidden flex items-center justify-center p-4">
       {/* Background Pattern */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 left-0 w-96 h-96 bg-emerald-100 rounded-full mix-blend-multiply filter blur-3xl opacity-30 -translate-x-1/2 -translate-y-1/2" />
@@ -42,121 +47,142 @@ export function LoginPage() {
         <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-amber-100 rounded-full mix-blend-multiply filter blur-3xl opacity-20 -translate-x-1/2 -translate-y-1/2" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md">
-        {/* Logo Section */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-2xl shadow-lg mb-4">
-            <Moon className="h-10 w-10 text-white" />
+      <div className="relative z-10 w-full max-w-6xl grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+
+        {/* Left Side Quote (Hidden on mobile) */}
+        <div className="hidden lg:flex flex-col items-center text-center px-8">
+          <div className="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mb-6 shadow-inner ring-4 ring-white">
+            <Moon className="h-12 w-12 text-emerald-600" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">SSN/SNU Muslims</h1>
-          <p className="text-gray-600">Ramadan Food Management System</p>
-          <div className="flex items-center justify-center gap-2 mt-3">
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-sm font-medium">
-              <Utensils className="h-3 w-3" />
-              Sahar & Iftar
-            </span>
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium">
-              <Sun className="h-3 w-3" />
-              Ramadan 2025
-            </span>
-          </div>
+          <h2 className="text-2xl font-bold text-emerald-800 mb-4 font-serif italic">Ramadan Mubarak</h2>
+          <p className="text-emerald-700/80 leading-relaxed text-sm">
+            "O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous."
+          </p>
+          <p className="mt-4 text-xs font-semibold text-emerald-600 tracking-widest uppercase">— Quran 2:183</p>
         </div>
 
-        <Card className="border-0 shadow-2xl bg-white/80 backdrop-blur-sm">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-xl text-center">Welcome Back</CardTitle>
-            <CardDescription className="text-center">
-              Sign in to manage your food orders
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as UserRole)} className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="student" className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  Student
-                </TabsTrigger>
-                <TabsTrigger value="admin" className="flex items-center gap-2">
-                  <Shield className="h-4 w-4" />
-                  Admin
-                </TabsTrigger>
-              </TabsList>
+        {/* Center Login Form */}
+        <div className="w-full max-w-md mx-auto">
+          {/* Logo Section */}
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">SSN/SNU Muslims</h1>
+            <p className="text-gray-600">Ramadan Food Management System</p>
+            <div className="flex items-center justify-center gap-2 mt-3 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-sm font-medium">
+                <Utensils className="h-3 w-3" />
+                Sahar & Iftar
+              </span>
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium">
+                <Sun className="h-3 w-3" />
+                Ramadan {new Date().getFullYear()}
+              </span>
+            </div>
+          </div>
 
-              {error && (
-                <Alert variant="destructive" className="mb-4">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
+          <Card className="border-0 shadow-2xl bg-white/80 backdrop-blur-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl text-center">Welcome Back</CardTitle>
+              <CardDescription className="text-center">
+                Sign in to manage your food orders
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as UserRole)} className="w-full">
+                <TabsList className="grid w-full grid-cols-2 mb-6">
+                  <TabsTrigger value="student" className="flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Student
+                  </TabsTrigger>
+                  <TabsTrigger value="admin" className="flex items-center gap-2">
+                    <Shield className="h-4 w-4" />
+                    Admin
+                  </TabsTrigger>
+                </TabsList>
 
-              <form onSubmit={handleSubmit}>
-                <TabsContent value="student" className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="studentId">Student ID</Label>
+                {error && (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+
+                <form onSubmit={handleSubmit}>
+                  <TabsContent value="student" className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="studentId">Digital ID</Label>
+                      <Input
+                        id="studentId"
+                        placeholder="Enter your Digital ID"
+                        value={studentId}
+                        onChange={(e) => setStudentId(e.target.value)}
+                        className="h-11"
+                        required={activeTab === 'student'}
+                      />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="admin" className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="adminUsername">Username</Label>
+                      <Input
+                        id="adminUsername"
+                        placeholder="Enter admin username"
+                        value={adminUsername}
+                        onChange={(e) => setAdminUsername(e.target.value)}
+                        className="h-11"
+                        required={activeTab === 'admin'}
+                      />
+                    </div>
+
+                  </TabsContent>
+
+                  <div className="space-y-2 mt-4">
+                    <Label htmlFor="password">Password</Label>
                     <Input
-                      id="studentId"
-                      placeholder="Enter your student ID"
-                      value={studentId}
-                      onChange={(e) => setStudentId(e.target.value)}
+                      id="password"
+                      type="password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
                       className="h-11"
                       required
                     />
                   </div>
-                </TabsContent>
 
-                <TabsContent value="admin" className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="adminUsername">Username</Label>
-                    <Input
-                      id="adminUsername"
-                      placeholder="Enter admin username"
-                      value={adminUsername}
-                      onChange={(e) => setAdminUsername(e.target.value)}
-                      className="h-11"
-                      required
-                    />
-                  </div>
-                </TabsContent>
+                  <Button
+                    type="submit"
+                    className="w-full h-11 mt-6 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 shadow-md"
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Signing in...
+                      </>
+                    ) : (
+                      'Sign In'
+                    )}
+                  </Button>
+                </form>
+              </Tabs>
+            </CardContent>
+          </Card>
 
-                <div className="space-y-2 mt-4">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="h-11"
-                    required
-                  />
-                  <p className="text-xs text-gray-500">
-                    Default password for new students: <span className="font-mono bg-gray-100 px-1 rounded">12345</span>
-                  </p>
-                </div>
-
-                <Button
-                  type="submit"
-                  className="w-full h-11 mt-6 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Signing in...
-                    </>
-                  ) : (
-                    'Sign In'
-                  )}
-                </Button>
-              </form>
-            </Tabs>
-          </CardContent>
-        </Card>
-
-        {/* Footer Info */}
-        <div className="mt-8 text-center text-sm text-gray-500">
-          <p className="mb-2">Order Deadline: 5:30 PM for next day's Sahar</p>
-          <p>Food Delivery: 4:00 AM onwards</p>
+          {/* Footer Info removed cleanly as requested. Keep a spacer just in case. */}
+          <div className="mt-8"></div>
         </div>
+
+        {/* Right Side Quote (Hidden on mobile) */}
+        <div className="hidden lg:flex flex-col items-center text-center px-8">
+          <div className="w-24 h-24 bg-amber-100 rounded-full flex items-center justify-center mb-6 shadow-inner ring-4 ring-white">
+            <Sun className="h-12 w-12 text-amber-600" />
+          </div>
+          <h2 className="text-2xl font-bold text-amber-800 mb-4 font-serif italic">Month of Blessings</h2>
+          <p className="text-amber-700/80 leading-relaxed text-sm">
+            "May this Ramadan bring joy, health and wealth to you. May the spirit of Ramadan stay in our hearts and illuminate our souls from within."
+          </p>
+          <p className="mt-4 text-xs font-semibold text-amber-600 tracking-widest uppercase">— Ramadan Wishes</p>
+        </div>
+
       </div>
     </div>
   );

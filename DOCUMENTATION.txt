@@ -1,0 +1,222 @@
+================================================================================
+                    SSN SNU MUSLIMS - RAMADAN FOOD MANAGEMENT SYSTEM
+                              DOCUMENTATION v1.0
+================================================================================
+
+TABLE OF CONTENTS
+-----------------
+1. Overview
+2. Architecture
+3. Modules & Features
+4. Database Schema (Supabase Tables)
+5. Authentication Flow
+6. Order Locking Logic
+7. File Structure
+8. Environment Variables
+9. Known Limitations
+
+================================================================================
+1. OVERVIEW
+================================================================================
+
+A web-based food management system for SSN/SNU Muslim students during Ramadan.
+Students order Sahar food boxes, admins manage distribution, payments, and
+announcements. Built as a single-page React app with Supabase as the backend.
+
+Tech Stack:
+  - Frontend: React 19, TypeScript, Vite 7, Tailwind CSS 3
+  - Backend:  Supabase (PostgreSQL + Realtime + Storage)
+  - UI:       shadcn/ui (Radix primitives), Lucide icons
+  - Extras:   jsPDF (billing), xlsx (Excel export), date-fns, recharts
+
+================================================================================
+2. ARCHITECTURE
+================================================================================
+
+  Browser (SPA)
+    ├── LoginPage         → role-based login (student / admin)
+    ├── StudentDashboard  → tabs: Home, Orders, Payments, Chat, etc.
+    └── AdminDashboard    → tabs: Home, Students, Payments, Distribution, etc.
+         │
+         ▼
+    Supabase (hosted)
+    ├── PostgreSQL tables (students, admins, food_orders, payments, ...)
+    ├── Realtime subscriptions (settings, chat, orders)
+    └── Storage buckets   (payment-screenshots)
+
+All data operations use the Supabase JS client (@supabase/supabase-js).
+There is NO custom backend server — the Vite dev server serves static files,
+and the production build is a static site deployed to Render.
+
+================================================================================
+3. MODULES & FEATURES
+================================================================================
+
+STUDENT MODULES:
+  StudentHome.tsx          Home dashboard — tomorrow's order, status, schedule
+  StudentOrders.tsx        Weekly order calendar, box count selector, auto-save
+  StudentPayments.tsx      Payment history, screenshot upload, PDF bill gen
+  StudentChat.tsx          Real-time group chat with admin
+  StudentFeedback.tsx      Submit/edit/delete feedback, view admin replies
+  StudentAnnouncements.tsx View announcements, react with emojis
+  StudentVolunteers.tsx    View volunteer contact info (phone, WhatsApp)
+  StudentSettings.tsx      Profile editing, password change
+
+ADMIN MODULES:
+  AdminDashboard.tsx       Stats overview (students, orders, revenue, etc.)
+  AdminStudents.tsx        CRUD students, edit per-date box counts
+  AdminPayments.tsx        Create payment periods, approve/reject, remarks
+  AdminDistribution.tsx    Today's distribution list, mark collected
+  AdminChat.tsx            Admin side of group chat, delete messages
+  AdminAnnouncements.tsx   Create/edit/delete announcements, view reactions
+  AdminFeedback.tsx        Reply to feedback, close/delete tickets
+  AdminSettings.tsx        System settings (lock times, prices, venues, etc.)
+  AdminExcel.tsx           Export data to Excel (students, orders, payments)
+  AdminVolunteers.tsx      Manage volunteer list
+  AdminReport.tsx          Analytics charts and reports
+
+SHARED:
+  LoginPage.tsx                  Role-based login with tabs
+  FirstTimePasswordChange.tsx    Forces password change on first student login
+  App.tsx                        Root component, auth routing
+
+HOOKS:
+  useAuth.tsx       Auth context — login, logout, session, password updates
+  useSettings.tsx   System settings context — fetch, update, lock logic
+
+LIB:
+  supabase.ts       Supabase client init (reads from env vars)
+  utils.ts          cn() class merger + getErrorMessage() utility
+
+================================================================================
+4. DATABASE SCHEMA (Supabase Tables)
+================================================================================
+
+students:
+  id, student_id, name, email, phone, dob, gender, course, department,
+  year, college, hostel, password, profile_pic, is_first_login,
+  created_at, updated_at
+
+admins:
+  id, username, name, password, created_at
+
+food_orders:
+  id, student_id, order_date, box_count, status, created_at, updated_at
+
+payments:
+  id, student_id, period_name, total_amount, status, screenshot_url,
+  admin_remarks, created_at, updated_at
+
+announcements:
+  id, title, content, admin_id, created_at
+
+announcement_reactions:
+  id, announcement_id, student_id, reaction, created_at
+
+chat_messages:
+  id, sender_id, sender_name, sender_role, message, created_at
+
+feedback:
+  id, student_id, category, subject, message, remedy, status,
+  admin_reply, created_at, updated_at
+
+volunteers:
+  id, name, phone, whatsapp, role, created_at
+
+system_settings:
+  id, order_lock_time, sahar_time, iftar_time, price_per_box,
+  upi_id, venue_sahar, venue_iftar, chat_locked, food_status,
+  order_locked, updated_at
+
+================================================================================
+5. AUTHENTICATION FLOW
+================================================================================
+
+1. User enters student_id (or admin username) + password on LoginPage.
+2. useAuth.login() queries the relevant table, compares password.
+3. On success: user object is stored in React state (password stripped),
+   role + user ID are saved to localStorage for session persistence.
+4. On page reload: useAuth.checkSession() reads localStorage, fetches the
+   user by ID (without the password column), and restores the session.
+5. First-time students are redirected to FirstTimePasswordChange.
+6. Logout clears state + localStorage.
+
+SECURITY NOTE: Passwords are stored as plaintext in the database. For a
+production system with sensitive data, implement server-side hashing using
+Supabase Edge Functions or pgcrypto.
+
+================================================================================
+6. ORDER LOCKING LOGIC
+================================================================================
+
+The system uses a configurable lock time to control when orders can be placed:
+
+  - isOrderLocked(): Returns true if the SYSTEM-WIDE lock is active
+  - isDateLocked(date): Returns true if a specific date's orders are locked.
+    A date is locked if:
+      (a) it is in the past, OR
+      (b) it is tomorrow AND the current time has passed the lock time
+
+The lock time is configurable in AdminSettings (e.g., "10:00 PM").
+
+================================================================================
+7. FILE STRUCTURE
+================================================================================
+
+app/
+├── index.html              Entry HTML
+├── package.json            Dependencies
+├── vite.config.ts          Vite build config
+├── .env                    Environment variables (Supabase URL + key)
+├── tsconfig.json           TypeScript config
+├── tailwind.config.js      Tailwind CSS config
+└── src/
+    ├── main.tsx            App entry point
+    ├── App.tsx             Root component
+    ├── types/index.ts      All TypeScript interfaces
+    ├── lib/
+    │   ├── supabase.ts     Supabase client (from env vars)
+    │   └── utils.ts        Utility functions (cn, getErrorMessage)
+    ├── hooks/
+    │   ├── useAuth.tsx     Auth provider + hooks
+    │   └── useSettings.tsx Settings provider + hooks
+    ├── components/ui/      shadcn/ui components (Button, Card, Input, etc.)
+    ├── sections/
+    │   ├── LoginPage.tsx
+    │   ├── FirstTimePasswordChange.tsx
+    │   ├── student/        All student dashboard components
+    │   └── admin/          All admin dashboard components
+    └── assets/             Static assets (logos)
+
+================================================================================
+8. ENVIRONMENT VARIABLES
+================================================================================
+
+Required in .env file:
+  VITE_SUPABASE_URL=https://your-project.supabase.co
+  VITE_SUPABASE_ANON_KEY=your-anon-key-here
+
+These are read at build time by Vite and embedded in the compiled JS bundle.
+On Render, set these as environment variables in the dashboard.
+
+================================================================================
+9. KNOWN LIMITATIONS
+================================================================================
+
+1. PLAINTEXT PASSWORDS: Passwords are not hashed. For a production system,
+   implement server-side hashing (Supabase Edge Functions + bcrypt/pgcrypto).
+
+2. CLIENT-SIDE AUTH: Authentication is handled entirely on the client side
+   via direct database queries. Any user with the Supabase anon key can
+   query the database directly. Supabase Row-Level Security (RLS) policies
+   should be configured to restrict access.
+
+3. NO RATE LIMITING: Login attempts are not rate-limited, making the
+   system susceptible to brute-force attacks on the client side.
+
+4. SESSION = localStorage: Session persistence uses localStorage, which
+   is accessible to any JavaScript running on the same origin.
+
+================================================================================
+                              END OF DOCUMENTATION
+================================================================================

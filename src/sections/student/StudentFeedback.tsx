@@ -8,11 +8,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { 
-  MessageSquare, 
-  Send, 
-  Clock, 
-  CheckCircle, 
+import {
+  MessageSquare,
+  Send,
+  Clock,
+  CheckCircle,
   XCircle,
   Edit,
   Trash2,
@@ -27,7 +27,7 @@ export function StudentFeedback() {
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingFeedback, setEditingFeedback] = useState<Feedback | null>(null);
-  
+
   // Form states
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -95,8 +95,8 @@ export function StudentFeedback() {
       setRemedy('');
       setEditingFeedback(null);
       fetchFeedbacks();
-    } catch (error: any) {
-      toast.error('Failed to submit feedback: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to submit feedback: ' + (error instanceof Error ? error.message : 'Unknown error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -119,8 +119,8 @@ export function StudentFeedback() {
       if (error) throw error;
       toast.success('Feedback deleted successfully!');
       fetchFeedbacks();
-    } catch (error: any) {
-      toast.error('Failed to delete feedback: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to delete feedback: ' + (error instanceof Error ? error.message : 'Unknown error'));
     }
   };
 
@@ -207,8 +207,8 @@ export function StudentFeedback() {
                 {isSubmitting ? 'Submitting...' : (editingFeedback ? 'Update Feedback' : 'Submit Feedback')}
               </Button>
               {editingFeedback && (
-                <Button 
-                  type="button" 
+                <Button
+                  type="button"
                   variant="outline"
                   onClick={() => {
                     setEditingFeedback(null);
@@ -252,15 +252,15 @@ export function StudentFeedback() {
                       {getStatusBadge(feedback.status)}
                       {feedback.status === 'open' && (
                         <>
-                          <Button 
-                            variant="ghost" 
+                          <Button
+                            variant="ghost"
                             size="sm"
                             onClick={() => handleEdit(feedback)}
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="ghost" 
+                          <Button
+                            variant="ghost"
                             size="sm"
                             onClick={() => handleDelete(feedback.id)}
                           >

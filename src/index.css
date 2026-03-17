@@ -225,3 +225,48 @@ input:focus, textarea:focus, select:focus {
     display: block !important;
   }
 }
+
+/* Custom Header & Timer Styles */
+.glass-header {
+  @apply bg-white/80 backdrop-blur-md border-b border-gray-200/50 transition-all duration-300;
+}
+
+.dark .glass-header {
+  @apply bg-gray-900/80 border-gray-800/50;
+}
+
+@keyframes pulse-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes pulse-glow-amber {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+.animate-pulse-glow-red {
+  animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-pulse-glow-amber {
+  animation: pulse-glow-amber 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.timer-badge {
+  @apply relative overflow-hidden transition-all duration-300 border-opacity-70;
+}

@@ -6,14 +6,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { 
-  Calendar, 
-  Utensils, 
-  Users, 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Calendar,
+  Utensils,
+  Users,
   Search,
   Download
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/utils';
 import { format, addDays } from 'date-fns';
 import type { Student, FoodOrder } from '@/types';
 
@@ -42,7 +50,7 @@ export function AdminDistribution() {
 
   useEffect(() => {
     // Filter students based on search
-    const filtered = students.filter(s => 
+    const filtered = students.filter(s =>
       s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.student_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.hostel.toLowerCase().includes(searchQuery.toLowerCase())
@@ -101,17 +109,15 @@ export function AdminDistribution() {
         totalStudents: studentsWithOrders.length,
         collectedCount,
       });
-    } catch (error: any) {
-      toast.error('Failed to fetch distribution data: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed: ' + getErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const toggleCollectedStatus = async (student: StudentWithOrder) => {
+  const updateOrderStatus = async (student: StudentWithOrder, newStatus: FoodOrder['status']) => {
     if (!student.order) return;
-
-    const newStatus = student.order.status === 'collected' ? 'ordered' : 'collected';
 
     try {
       const { error } = await supabase
@@ -132,17 +138,35 @@ export function AdminDistribution() {
         return s;
       }));
 
-      // Update stats
-      setStats(prev => ({
-        ...prev,
-        collectedCount: newStatus === 'collected' 
-          ? prev.collectedCount + 1 
-          : prev.collectedCount - 1,
-      }));
+      // Update stats if status changed to/from 'collected'
+      if (student.order.status === 'collected' && newStatus !== 'collected') {
+        setStats(prev => ({ ...prev, collectedCount: prev.collectedCount - 1 }));
+      } else if (student.order.status !== 'collected' && newStatus === 'collected') {
+        setStats(prev => ({ ...prev, collectedCount: prev.collectedCount + 1 }));
+      }
 
-      toast.success(`${student.name} marked as ${newStatus}`);
-    } catch (error: any) {
-      toast.error('Failed to update status: ' + error.message);
+      toast.success(`${student.name} marked as ${newStatus.replace(/-/g, ' ')}`);
+    } catch (error: unknown) {
+      toast.error('Failed to update status: ' + getErrorMessage(error));
+    }
+  };
+
+  const getStatusColor = (status: FoodOrder['status']) => {
+    switch (status) {
+      case 'collected':
+        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+      case 'on-the-way':
+        return 'bg-amber-100 text-amber-700 border-amber-200';
+      case 'delivered':
+        return 'bg-blue-100 text-blue-700 border-blue-200';
+      case 'pending':
+        return 'bg-gray-100 text-gray-700 border-gray-200';
+      case 'ordered':
+        return 'bg-indigo-100 text-indigo-700 border-indigo-200';
+      case 'late':
+        return 'bg-red-100 text-red-700 border-red-200';
+      default:
+        return 'bg-gray-100 text-gray-700 border-gray-200';
     }
   };
 
@@ -269,25 +293,22 @@ export function AdminDistribution() {
           ) : (
             <div className="space-y-2">
               {studentsWithOrders.map((student) => (
-                <div 
+                <div
                   key={student.id}
-                  className={`flex items-center justify-between p-3 rounded-lg border ${
-                    student.order?.status === 'collected' 
-                      ? 'bg-emerald-50 border-emerald-200' 
-                      : 'bg-white'
-                  }`}
+                  className={`flex items-center justify-between p-3 rounded-lg border ${student.order?.status === 'collected'
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-white'
+                    }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      student.order?.status === 'collected'
-                        ? 'bg-emerald-200'
-                        : 'bg-gray-100'
-                    }`}>
-                      <span className={`font-semibold ${
-                        student.order?.status === 'collected'
-                          ? 'text-emerald-700'
-                          : 'text-gray-600'
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${student.order?.status === 'collected'
+                      ? 'bg-emerald-200'
+                      : 'bg-gray-100'
                       }`}>
+                      <span className={`font-semibold ${student.order?.status === 'collected'
+                        ? 'text-emerald-700'
+                        : 'text-gray-600'
+                        }`}>
                         {student.name.charAt(0)}
                       </span>
                     </div>
@@ -302,14 +323,23 @@ export function AdminDistribution() {
                     <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
                       {student.boxCount} boxes
                     </Badge>
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        checked={student.order?.status === 'collected'}
-                        onCheckedChange={() => toggleCollectedStatus(student)}
-                      />
-                      <span className="text-sm">
-                        {student.order?.status === 'collected' ? 'Collected' : 'Pending'}
-                      </span>
+                    <div className="w-40">
+                      <Select
+                        value={student.order?.status || 'ordered'}
+                        onValueChange={(value) => updateOrderStatus(student, value as any)}
+                      >
+                        <SelectTrigger className={`h-9 ${getStatusColor(student.order?.status || 'ordered')}`}>
+                          <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ordered">Ordered</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="on-the-way">On the Way</SelectItem>
+                          <SelectItem value="delivered">Delivered</SelectItem>
+                          <SelectItem value="collected">Collected</SelectItem>
+                          <SelectItem value="late">Late</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>
@@ -334,7 +364,7 @@ export function AdminDistribution() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {studentsWithoutOrders.map((student) => (
-                <div 
+                <div
                   key={student.id}
                   className="flex items-center gap-2 p-2 bg-gray-100 rounded-lg"
                 >

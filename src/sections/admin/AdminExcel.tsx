@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { 
-  FileSpreadsheet, 
-  Download, 
-  Users, 
-  Utensils, 
+import {
+  FileSpreadsheet,
+  Download,
+  Users,
+  Utensils,
   CreditCard,
   Calendar,
   CheckCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { format, addDays } from 'date-fns';
 
@@ -32,7 +33,7 @@ export function AdminExcel() {
             .from('students')
             .select('*')
             .order('name');
-          
+
           data = studentsData?.map((s: any) => ({
             'S.No': s.student_id,
             'Name': s.name,
@@ -45,7 +46,7 @@ export function AdminExcel() {
             'College': s.college,
             'Hostel': s.hostel,
           })) || [];
-          
+
           filename = 'all_students.xlsx';
           sheetName = 'All Students';
           break;
@@ -57,7 +58,7 @@ export function AdminExcel() {
             .select('*, students(name, student_id, phone, hostel)')
             .eq('order_date', today)
             .gt('box_count', 0);
-          
+
           data = todayOrders?.map((o: any) => ({
             'Student ID': o.students?.student_id,
             'Name': o.students?.name,
@@ -66,7 +67,7 @@ export function AdminExcel() {
             'Box Count': o.box_count,
             'Status': o.status,
           })) || [];
-          
+
           filename = `todays_orders_${today}.xlsx`;
           sheetName = 'Today\'s Orders';
           break;
@@ -78,7 +79,7 @@ export function AdminExcel() {
             .select('*, students(name, student_id, phone, hostel)')
             .eq('order_date', tomorrow)
             .gt('box_count', 0);
-          
+
           data = tomorrowOrders?.map((o: any) => ({
             'Student ID': o.students?.student_id,
             'Name': o.students?.name,
@@ -87,7 +88,7 @@ export function AdminExcel() {
             'Box Count': o.box_count,
             'Status': o.status,
           })) || [];
-          
+
           filename = `tomorrows_orders_${tomorrow}.xlsx`;
           sheetName = 'Tomorrow\'s Orders';
           break;
@@ -97,7 +98,7 @@ export function AdminExcel() {
             .from('food_orders')
             .select('*, students(name, student_id)')
             .order('order_date');
-          
+
           // Group by student
           const studentOrders: Record<string, any> = {};
           allOrders?.forEach((o: any) => {
@@ -109,7 +110,7 @@ export function AdminExcel() {
             }
             studentOrders[o.student_id][o.order_date] = o.box_count;
           });
-          
+
           data = Object.values(studentOrders);
           filename = 'full_order_data.xlsx';
           sheetName = 'Order Data';
@@ -120,7 +121,7 @@ export function AdminExcel() {
             .from('payments')
             .select('*, students(name, student_id, phone)')
             .eq('status', 'paid');
-          
+
           data = paidPayments?.map((p: any) => ({
             'Student ID': p.students?.student_id,
             'Name': p.students?.name,
@@ -133,7 +134,7 @@ export function AdminExcel() {
             'Total Amount': p.total_amount,
             'Paid Date': format(new Date(p.updated_at), 'MMM d, yyyy'),
           })) || [];
-          
+
           filename = 'paid_students.xlsx';
           sheetName = 'Paid Students';
           break;
@@ -143,7 +144,7 @@ export function AdminExcel() {
             .from('payments')
             .select('*, students(name, student_id, phone)')
             .eq('status', 'pending');
-          
+
           data = unpaidPayments?.map((p: any) => ({
             'Student ID': p.students?.student_id,
             'Name': p.students?.name,
@@ -155,7 +156,7 @@ export function AdminExcel() {
             'Adjustment': p.adjustment,
             'Total Amount': p.total_amount,
           })) || [];
-          
+
           filename = 'unpaid_students.xlsx';
           sheetName = 'Unpaid Students';
           break;
@@ -164,7 +165,7 @@ export function AdminExcel() {
           const { data: allPayments } = await supabase
             .from('payments')
             .select('*, students(name, student_id)');
-          
+
           data = allPayments?.map((p: any) => ({
             'Student ID': p.students?.student_id,
             'Name': p.students?.name,
@@ -178,7 +179,7 @@ export function AdminExcel() {
             'Paid Amount': p.paid_amount,
             'Status': p.status,
           })) || [];
-          
+
           filename = 'payment_summary.xlsx';
           sheetName = 'Payment Summary';
           break;
@@ -201,8 +202,8 @@ export function AdminExcel() {
       // Download
       XLSX.writeFile(wb, filename);
       toast.success(`${sheetName} exported successfully!`);
-    } catch (error: any) {
-      toast.error('Failed to export: ' + error.message);
+    } catch (error: unknown) {
+      toast.error('Failed to export: ' + getErrorMessage(error));
     } finally {
       setIsExporting(prev => ({ ...prev, [type]: false }));
     }
@@ -244,7 +245,7 @@ export function AdminExcel() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-gray-500 mb-4">{option.description}</p>
-                <Button 
+                <Button
                   onClick={() => exportToExcel(option.id)}
                   disabled={isExporting[option.id]}
                   className="w-full"
