@@ -1,73 +1,233 @@
-SSN SNU Muslims - Ramadan Food Management System
-A comprehensive web-based food management system designed for SSN/SNU Muslim students to manage Sahar food box orders, payments, and announcements during Ramadan
-. The system provides a seamless interface for both students and administrators to coordinate distribution and tracking
-.
-🚀 Tech Stack
-Frontend: React 19, TypeScript, Vite 7, Tailwind CSS 3
-Backend: Supabase (PostgreSQL, Realtime subscriptions, and Storage for payment screenshots)
-UI Components: shadcn/ui (Radix primitives), Lucide icons
-Utilities: jsPDF (billing), xlsx (Excel export), date-fns, and recharts for analytics
-✨ Key Features
-Student Module
-Home Dashboard: View tomorrow's order status and schedules
-.
-Weekly Orders: A calendar-based selector for box counts with auto-save functionality
-.
-Payments: Upload payment screenshots and generate PDF bills
-.
-Communication: Real-time group chat with admins, feedback submission, and an announcement board with emoji reactions
-.
-Profile Management: Edit profiles and manage volunteer contact information
-.
-Admin Module
-Analytics: A central dashboard with statistics on students, orders, and revenue, plus detailed report charts
-.
-Distribution Management: Manage daily distribution lists and mark boxes as collected
-.
-Financial Oversight: Approve or reject payments and create specific payment periods
-.
-System Controls: Configure order lock times, food prices, and distribution venues
-.
-Data Export: Export students, orders, and payment data to Excel format
-.
-🏗️ Architecture
-The project is built as a Single Page Application (SPA) that interacts directly with the Supabase client
-.
-No custom backend: All data operations are handled via the Supabase JS client
-.
-Realtime: Uses Supabase Realtime for chat, settings, and order updates
-.
-Deployment: Designed to be served as a static site (e.g., via Render)
-.
-🛠️ Installation & Setup
-Clone the repository.
-Install dependencies:
-Environment Variables: Create a .env file in the root directory and add your Supabase credentials
-:
-Run the development server:
-📅 Order Locking Logic
-The system includes built-in logic to prevent last-minute order changes
-. Orders for a specific date are automatically locked if:
-The date is in the past
-.
-The date is "tomorrow" and the current time has passed the configurable lock time (e.g., 10:00 PM) set in Admin Settings
-.
-📂 Project Structure
+# 🌙 SSN SNU Muslims - Ramadan Food Management System
+
+A comprehensive web-based food management system designed for SSN/SNU Muslim students to manage **Sahar food box orders, payments, and announcements during Ramadan**. The system provides a seamless interface for both students and administrators to coordinate food distribution, payment tracking, and communication efficiently.
+
+---
+
+# 🚀 Tech Stack
+
+### Frontend
+
+* React 19
+* TypeScript
+* Vite 7
+* Tailwind CSS 3
+
+### Backend
+
+* Supabase
+
+  * PostgreSQL Database
+  * Realtime Subscriptions
+  * Storage (Payment Screenshots)
+
+### UI & Components
+
+* shadcn/ui
+* Radix UI Primitives
+* Lucide Icons
+
+### Utilities
+
+* jsPDF (Bill Generation)
+* xlsx (Excel Export)
+* date-fns
+* Recharts (Analytics & Reports)
+
+---
+
+# ✨ Features
+
+## 👨‍🎓 Student Module
+
+### 🏠 Home Dashboard
+
+* View tomorrow's food box order status
+* Check distribution schedules
+* Track payment status
+
+### 📅 Weekly Orders
+
+* Calendar-based food box selection
+* Configure daily box quantities
+* Auto-save functionality
+
+### 💳 Payments
+
+* Upload payment screenshots
+* View payment history
+* Generate downloadable PDF bills
+
+### 💬 Communication
+
+* Real-time chat with administrators
+* Submit feedback and suggestions
+* Announcement board with emoji reactions
+
+### 👤 Profile Management
+
+* Update personal profile information
+* Manage volunteer contact details
+
+---
+
+## 👨‍💼 Admin Module
+
+### 📊 Analytics Dashboard
+
+* Student statistics
+* Order analytics
+* Revenue tracking
+* Visual charts and reports
+
+### 📦 Distribution Management
+
+* Manage daily distribution lists
+* Mark food boxes as collected
+* Monitor distribution progress
+
+### 💰 Financial Management
+
+* Approve or reject payments
+* Create and manage payment periods
+* Track pending transactions
+
+### ⚙️ System Configuration
+
+* Configure order lock timings
+* Set food box prices
+* Manage distribution venues
+
+### 📤 Data Export
+
+* Export student data to Excel
+* Export order reports
+* Export payment records
+
+---
+
+# 🏗️ System Architecture
+
+The application is built as a **Single Page Application (SPA)** that communicates directly with Supabase services.
+
+### Architecture Highlights
+
+* No custom backend server required
+* Direct Supabase client integration
+* PostgreSQL-powered data storage
+* Real-time updates using Supabase Realtime
+* Static deployment support (Render, Vercel, Netlify, etc.)
+
+---
+
+# 🛠️ Installation & Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd project-name
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+### 4. Start Development Server
+
+```bash
+npm run dev
+```
+
+---
+
+# 📅 Order Locking Logic
+
+To prevent last-minute modifications, orders are automatically locked under the following conditions:
+
+### Orders Cannot Be Modified If:
+
+* The selected date is in the past.
+* The selected date is tomorrow and the current time has passed the configured lock time.
+
+### Example
+
+If the admin sets the lock time to **10:00 PM**, all orders for the next day become locked after **10:00 PM**.
+
+---
+
+# 📂 Project Structure
+
+```text
 app/
 ├── src/
-│   ├── components/ui/   # shadcn/ui components
-│   ├── hooks/           # Auth and Settings contexts
-│   ├── lib/             # Supabase client and utilities
-│   ├── sections/        # Student and Admin dashboard components
-│   ├── types/           # TypeScript interfaces
-│   ├── App.tsx          # Root component & auth routing
-│   └── main.tsx         # Entry point
-├── .env                 # Environment variables
-└── tailwind.config.js   # Tailwind configuration
-⚠️ Known Limitations & Security
-Authentication: Authentication is currently handled on the client side
-. It is recommended to implement Supabase Row-Level Security (RLS) policies to properly restrict database access
-.
-Passwords: Currently stored as plaintext. For production use, server-side hashing using Supabase Edge Functions or pgcrypto is strongly advised
-.
-Session Management: Sessions are stored in localStorage
+│   ├── components/
+│   │   └── ui/              # shadcn/ui components
+│   ├── hooks/               # Auth & Settings contexts
+│   ├── lib/                 # Supabase client & utilities
+│   ├── sections/            # Student/Admin dashboards
+│   ├── types/               # TypeScript interfaces
+│   ├── App.tsx              # Root component & routing
+│   └── main.tsx             # Application entry point
+│
+├── .env                     # Environment variables
+└── tailwind.config.js       # Tailwind configuration
+```
+
+---
+
+# ⚠️ Security Considerations & Known Limitations
+
+## Authentication
+
+Authentication is currently handled on the client side. For production deployments, implement **Supabase Row-Level Security (RLS)** policies to restrict unauthorized database access.
+
+## Password Storage
+
+Passwords are currently stored in plaintext format. Production deployments should use:
+
+* Supabase Auth
+* Supabase Edge Functions
+* pgcrypto hashing
+
+to securely store credentials.
+
+## Session Management
+
+User sessions are stored in **localStorage**. Consider using:
+
+* Secure HTTP-only cookies
+* Supabase Auth session management
+
+for improved security.
+
+---
+
+# 🎯 Deployment
+
+This application can be deployed on:
+
+* Render
+* Vercel
+* Netlify
+* GitHub Pages
+* Any static hosting provider
+
+Since all backend functionality is powered by Supabase, no dedicated backend server is required.
+
+---
+
+# 📜 License
+
+This project is developed for the SSN/SNU Muslim Student Community to streamline Ramadan food distribution, payment management, and communication.
